@@ -1,0 +1,92 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 280px;
+  margin: 0;
+  background: #000000;
+  color: #e6e6e6;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+}
+
+.card {
+  background: #0d0d0d;
+  border: 1px solid #262626;
+  padding: 12px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+button {
+  font: inherit;
+  color: #e6e6e6;
+  background: #161616;
+  border: 1px solid #262626;
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: #6aa9ff;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#global-toggle[aria-checked="true"] {
+  color: #6aa9ff;
+  border-color: #6aa9ff;
+}
+
+.site {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.host {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pill {
+  justify-self: start;
+  color: #6aa9ff;
+  border: 1px solid #262626;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.modes button.active {
+  color: #6aa9ff;
+  border-color: #6aa9ff;
+}
+
+.footer {
+  margin-top: 12px;
+  display: flex;
+  gap: 6px;
+}

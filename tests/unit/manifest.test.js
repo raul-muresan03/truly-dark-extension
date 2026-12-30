@@ -87,3 +87,27 @@ test("constants.js exports exact values via require", () => {
   assert.ok(Object.isFrozen(constants.SCRIPT_IDS));
   assert.ok(Object.isFrozen(constants.MESSAGE_TYPES));
 });
+
+test("popup files exist and html loads classic scripts in order without modules", () => {
+  for (const rel of [
+    "src/popup/popup.html",
+    "src/popup/popup.css",
+    "src/popup/popup.js",
+  ]) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), rel);
+  }
+  const html = fs.readFileSync(
+    path.join(rootDir, "src/popup/popup.html"),
+    "utf8",
+  );
+  const constantsIdx = html.indexOf('src="../shared/constants.js"');
+  const stateIdx = html.indexOf('src="../shared/state.js"');
+  const popupIdx = html.indexOf('src="popup.js"');
+  assert.ok(constantsIdx >= 0, "constants.js script");
+  assert.ok(stateIdx > constantsIdx, "state.js after constants.js");
+  assert.ok(popupIdx > stateIdx, "popup.js after state.js");
+  assert.ok(!html.includes('type="module"'));
+  assert.ok(html.includes('id="global-toggle"'));
+  assert.ok(html.includes('id="site-host"'));
+  assert.ok(html.includes('id="site-status"'));
+});

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>Truly Dark</title>
+  </head>
+  <body>
+    <main class="card">
+      <header class="header">
+        <h1>Truly Dark</h1>
+        <button
+          id="global-toggle"
+          type="button"
+          role="switch"
+          aria-checked="true"
+        >
+          On
+        </button>
+      </header>
+
+      <section class="site">
+        <div id="site-host" class="host">…</div>
+        <div id="site-status" class="pill">…</div>
+        <div class="modes" role="group" aria-label="Site mode">
+          <button type="button" data-mode="auto">Auto</button>
+          <button type="button" data-mode="smart">Force Dark</button>
+          <button type="button" data-mode="invert">Invert</button>
+          <button type="button" data-mode="off">Off</button>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <button id="redetect-site" type="button" hidden>Re-detect site</button>
+        <button id="clear-cache" type="button">Clear cache</button>
+      </footer>
+    </main>
+
+    <script src="../shared/constants.js"></script>
+    <script src="../shared/state.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
