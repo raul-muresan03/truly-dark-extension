@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>Native Dark Fixture</title>
+<style>
+  body { background: #ffffff; color: #000000; font-family: system-ui, sans-serif; margin: 2rem; }
+  .card { background: #ffffff; color: #000000; border: 1px solid #d4d4d8; border-radius: 8px; padding: 1rem; }
+  @media (prefers-color-scheme: dark) { body { background: #0f172a; color: #f8fafc; } .card { background: #1e293b; color: #f8fafc; border-color: #334155; } }
+</style>
+</head>
+<body>
+<h1>Native Dark Fixture</h1>
+<p>This page declares native dark mode support via color-scheme and a prefers-color-scheme media query.</p>
+<p>In dark mode the body background is #0f172a with #f8fafc text; in light mode it defaults to white on black text.</p>
+<div class="card">
+<h2>Card</h2>
+<p>Card content styled inside the dark media query.</p>
+</div>
+</body>
+</html>
