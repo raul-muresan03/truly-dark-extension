@@ -14,6 +14,7 @@
   const STORAGE_KEY = constants.STORAGE_KEY || "tdState";
   const SCRIPT_IDS = constants.SCRIPT_IDS || {
     SMART: "td-smart",
+    SMART_FORCED: "td-smart-forced",
     INVERT: "td-invert",
   };
   const { sanitizeState, setSiteMode, cacheNativeDark, clearNativeCache, getEffectiveStatus, buildScriptPlan, normalizeHostname } =

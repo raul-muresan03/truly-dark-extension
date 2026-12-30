@@ -73,6 +73,7 @@ test("constants.js exports exact values via require", () => {
   });
   assert.deepEqual({ ...constants.SCRIPT_IDS }, {
     SMART: "td-smart",
+    SMART_FORCED: "td-smart-forced",
     INVERT: "td-invert",
   });
   assert.deepEqual({ ...constants.MESSAGE_TYPES }, {

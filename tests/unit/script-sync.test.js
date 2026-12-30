@@ -426,6 +426,44 @@ test("concurrent CACHE_NATIVE_DARK calls both persist", async () => {
   assert.ok(fake.excludes().includes("*://youtube.com/*"));
 });
 
+test("SET_SITE_MODE smart registers td-smart-forced with force-flag and excludes host from td-smart", async () => {
+  const { fake, controller } = await setupSynced();
+
+  const response = await controller.handleMessage({
+    type: "SET_SITE_MODE",
+    hostname: "forced.com",
+    mode: "smart",
+    tabId: 4,
+  });
+
+  assert.deepEqual(response, {
+    ok: true,
+    hostname: "forced.com",
+    mode: "smart",
+  });
+
+  const forced = fake.getScript("td-smart-forced");
+  assert.ok(forced, "td-smart-forced should be registered");
+  assert.deepEqual(forced.matches, ["*://forced.com/*"]);
+  assert.equal(forced.cssOrigin, "user");
+  assert.equal(forced.runAt, "document_start");
+  assert.equal(forced.allFrames, true);
+  assert.equal(forced.persistAcrossSessions, true);
+  assert.deepEqual(forced.css, [
+    "src/content/prepaint.css",
+    "src/content/smart-dark.css",
+  ]);
+  assert.ok(forced.js.includes("src/content/force-flag.js"));
+  assert.ok(
+    forced.js.indexOf("src/content/force-flag.js") <
+      forced.js.indexOf("src/content/boot.js"),
+    "force-flag.js must load before boot.js",
+  );
+  assert.ok(fake.excludes().includes("*://forced.com/*"));
+  assert.deepEqual(fake.calls.reload, [4]);
+  assert.deepEqual(fake.calls.sendMessage, []);
+});
+
 test("unknown message type returns error shape", async () => {
   const { controller } = await setupSynced();
 

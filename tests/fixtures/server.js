@@ -51,8 +51,8 @@ function handleDelayedDarkCssPage(res) {
     [
       "<!doctype html>",
       '<html><head><title>Delayed Dark CSS Test</title>',
-      '<link rel="stylesheet" href="/slow-dark.css">',
       "<style>html,body{background:#ffffff;color:#000000;}</style>",
+      '<link rel="stylesheet" href="/slow-dark.css">',
       "</head><body>",
       "<h1>Delayed Dark CSS</h1>",
       "<p>This page turns dark only when /slow-dark.css arrives after 200ms. The extension must re-probe on window load and preserve the native dark result.</p>",

@@ -13,7 +13,11 @@
     INVERT: "invert",
     OFF: "off",
   });
-  const SCRIPT_IDS = Object.freeze({ SMART: "td-smart", INVERT: "td-invert" });
+  const SCRIPT_IDS = Object.freeze({
+    SMART: "td-smart",
+    SMART_FORCED: "td-smart-forced",
+    INVERT: "td-invert",
+  });
   const MESSAGE_TYPES = Object.freeze({
     GET_POPUP_STATE: "GET_POPUP_STATE",
     SET_GLOBAL_ENABLED: "SET_GLOBAL_ENABLED",

@@ -492,3 +492,82 @@ test("scanner M5: mutation batch tags newly added white element after frame drai
 
   assert.equal(newWhiteDiv.dataset.tdSurface, "base");
 });
+
+// Runtime review fixes: forced smart, colored small SVGs, delayed-dark fixture
+
+test("scanner runtime-fix: tdForce=1 skips native-dark probe on initial pass and on load", () => {
+  const harness = createScannerHarness({ nativeDark: true });
+  const whiteDiv = harness.append(
+    harness.body,
+    harness.makeEl("DIV", {
+      backgroundColor: "rgb(255, 255, 255)",
+      color: "rgb(0, 0, 0)",
+    }),
+  );
+  harness.documentElement.dataset.tdForce = "1";
+
+  const controller = harness.createController();
+  controller.start();
+  harness.flushFrames();
+
+  assert.equal(harness.documentElement.dataset.tdDisabled, undefined);
+  assert.deepEqual(harness.sent, []);
+  assert.ok(
+    harness.probeReads.every((value) => value !== "1"),
+    "probe must never run under tdForce",
+  );
+  assert.equal(whiteDiv.dataset.tdSurface, "base");
+  assert.ok(harness.shieldCalls >= 1);
+
+  assert.equal(harness.loadHandlers.length, 1);
+  harness.loadHandlers[0]();
+  harness.flushFrames();
+  assert.equal(harness.documentElement.dataset.tdDisabled, undefined);
+  assert.deepEqual(harness.sent, []);
+});
+
+test("scanner runtime-fix: small black svg with black path gets tdSvg light", () => {
+  const harness = createScannerHarness({ nativeDark: false });
+  const svg = harness.append(
+    harness.body,
+    harness.makeEl("SVG", { fill: "rgb(0, 0, 0)" }, { width: 24, height: 24 }),
+  );
+  harness.append(svg, harness.makeEl("PATH", { fill: "rgb(0, 0, 0)" }));
+
+  const controller = harness.createController();
+  controller.start();
+  harness.flushFrames();
+
+  assert.equal(svg.dataset.tdSvg, "light");
+});
+
+test("scanner runtime-fix: small colored svg stays untouched even when svg fill computes black", () => {
+  const harness = createScannerHarness({ nativeDark: false });
+  const svg = harness.append(
+    harness.body,
+    harness.makeEl("SVG", { fill: "rgb(0, 0, 0)" }, { width: 24, height: 24 }),
+  );
+  harness.append(svg, harness.makeEl("PATH", { fill: "rgb(220, 38, 38)" }));
+
+  const controller = harness.createController();
+  controller.start();
+  harness.flushFrames();
+
+  assert.equal(svg.dataset.tdSvg, undefined);
+});
+
+test("delayed-dark-css fixture puts inline style before slow stylesheet link", () => {
+  const server = readSrc("tests/fixtures/server.js");
+  const styleIdx = server.indexOf(
+    "<style>html,body{background:#ffffff;color:#000000;}</style>",
+  );
+  const linkIdx = server.indexOf(
+    '<link rel="stylesheet" href="/slow-dark.css">',
+  );
+  assert.ok(styleIdx >= 0, "inline style present");
+  assert.ok(linkIdx >= 0, "stylesheet link present");
+  assert.ok(
+    styleIdx < linkIdx,
+    "inline style must come before delayed stylesheet so the late sheet wins",
+  );
+});

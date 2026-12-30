@@ -64,6 +64,69 @@
     let started = false;
     let drainScheduled = false;
 
+    function isForcedSmart() {
+      return Boolean(
+        doc.documentElement && doc.documentElement.dataset.tdForce === "1",
+      );
+    }
+
+    function isDarkMonochromeColor(cssColor) {
+      const parsed = colorApi.parseCssColor(cssColor);
+      if (!parsed || parsed.a < 0.3) return false;
+      const lum = colorApi.relativeLuminance(parsed.r, parsed.g, parsed.b);
+      const sat = colorApi.rgbToHsl(parsed.r, parsed.g, parsed.b).s;
+      return lum < 0.15 && sat < 0.3;
+    }
+
+    // Firefox reports computed fill on <svg> as black even when child
+    // shapes carry their own colors. Trust visible child shapes instead.
+    function resolveSmallSvgShapeColor(svgEl) {
+      if (
+        typeof colorApi.parseCssColor !== "function" ||
+        typeof svgEl.querySelectorAll !== "function"
+      ) {
+        return null;
+      }
+      let shapes;
+      try {
+        shapes = Array.from(
+          svgEl.querySelectorAll(
+            "path, circle, rect, polygon, polyline, line, ellipse",
+          ),
+        );
+      } catch (e) {
+        return null;
+      }
+      const visibleColors = [];
+      for (const shape of shapes) {
+        let shapeStyle = null;
+        try {
+          shapeStyle = win.getComputedStyle(shape);
+        } catch (e) {
+          continue;
+        }
+        if (
+          !shapeStyle ||
+          shapeStyle.display === "none" ||
+          shapeStyle.visibility === "hidden"
+        ) {
+          continue;
+        }
+        const raw =
+          shapeStyle.fill && shapeStyle.fill !== "none"
+            ? shapeStyle.fill
+            : shapeStyle.stroke && shapeStyle.stroke !== "none"
+              ? shapeStyle.stroke
+              : null;
+        if (raw) visibleColors.push(raw);
+      }
+      if (visibleColors.length === 0) return null;
+      const blocker = visibleColors.find(
+        (cssColor) => !isDarkMonochromeColor(cssColor),
+      );
+      return blocker !== undefined ? blocker : visibleColors[0];
+    }
+
     function probeNativeDark() {
       const rootEl = doc.documentElement;
       let htmlBg = "";
@@ -142,6 +205,10 @@
         );
         svgFillOrColor =
           style.fill && style.fill !== "none" ? style.fill : style.color;
+        if (isSmallSvg) {
+          const shapeColor = resolveSmallSvgShapeColor(el);
+          if (shapeColor !== null) svgFillOrColor = shapeColor;
+        }
       }
 
       const borderWidthPx =
@@ -281,7 +348,7 @@
 
     function runInitialPass() {
       if (disabled) return;
-      if (probeNativeDark()) {
+      if (!isForcedSmart() && probeNativeDark()) {
         disableNative();
         return;
       }
@@ -305,7 +372,7 @@
 
     function onLoad() {
       if (disabled) return;
-      if (probeNativeDark()) {
+      if (!isForcedSmart() && probeNativeDark()) {
         disableNative();
         return;
       }

@@ -15,6 +15,7 @@
   };
   const SCRIPT_IDS = constants.SCRIPT_IDS || {
     SMART: "td-smart",
+    SMART_FORCED: "td-smart-forced",
     INVERT: "td-invert",
   };
 
@@ -218,9 +219,11 @@
 
     const offHosts = [];
     const invertHosts = [];
+    const forcedSmartHosts = [];
     for (const [host, mode] of Object.entries(clean.siteModes)) {
       if (mode === SITE_MODES.OFF) offHosts.push(host);
       else if (mode === SITE_MODES.INVERT) invertHosts.push(host);
+      else if (mode === SITE_MODES.SMART) forcedSmartHosts.push(host);
     }
 
     const nativeDarkHosts = Object.keys(clean.nativeDarkCache).filter(
@@ -237,8 +240,10 @@
     const smartExcludes = toSortedUniquePatterns([
       ...offHosts,
       ...nativeDarkHosts,
+      ...forcedSmartHosts,
       ...invertHosts,
     ]);
+    const forcedSmartMatches = toSortedUniquePatterns(forcedSmartHosts);
     const invertMatches = toSortedUniquePatterns(invertHosts);
 
     const smartScript = {
@@ -259,6 +264,24 @@
     };
 
     const scripts = [smartScript];
+    if (forcedSmartMatches.length > 0) {
+      scripts.push({
+        id: SCRIPT_IDS.SMART_FORCED || "td-smart-forced",
+        matches: forcedSmartMatches,
+        css: ["src/content/prepaint.css", "src/content/smart-dark.css"],
+        js: [
+          "src/shared/constants.js",
+          "src/shared/color.js",
+          "src/content/force-flag.js",
+          "src/content/boot.js",
+          "src/content/scanner.js",
+        ],
+        cssOrigin: "user",
+        runAt: "document_start",
+        allFrames: true,
+        persistAcrossSessions: true,
+      });
+    }
     if (invertMatches.length > 0) {
       scripts.push({
         id: SCRIPT_IDS.INVERT,

@@ -513,14 +513,44 @@ test("buildScriptPlan enabled default is exact td-smart spec without excludeMatc
   });
 });
 
-test("buildScriptPlan forced smart on a cached host stays unexcluded", () => {
+test("buildScriptPlan forced smart on a cached host runs td-smart-forced instead of td-smart", () => {
   const state = customState({
     siteModes: { "forced.com": "smart" },
     nativeDarkCache: { "forced.com": true },
   });
   const plan = buildScriptPlan(state);
-  assert.equal(plan.scripts.length, 1);
-  assert.equal("excludeMatches" in plan.scripts[0], false);
+  assert.deepEqual(
+    plan.scripts.map((script) => script.id),
+    ["td-smart", "td-smart-forced"],
+  );
+  assert.deepEqual(plan.scripts[0].excludeMatches, ["*://forced.com/*"]);
+  assert.deepEqual(plan.scripts[1].matches, ["*://forced.com/*"]);
+});
+
+test("buildScriptPlan registers td-smart-forced for smart hosts with force-flag before boot", () => {
+  const state = customState({ siteModes: { "forced.com": "smart" } });
+  const plan = buildScriptPlan(state);
+  assert.deepEqual(plan.scripts.map((script) => script.id), [
+    "td-smart",
+    "td-smart-forced",
+  ]);
+  assert.deepEqual(plan.scripts[1], {
+    id: "td-smart-forced",
+    matches: ["*://forced.com/*"],
+    css: ["src/content/prepaint.css", "src/content/smart-dark.css"],
+    js: [
+      "src/shared/constants.js",
+      "src/shared/color.js",
+      "src/content/force-flag.js",
+      "src/content/boot.js",
+      "src/content/scanner.js",
+    ],
+    cssOrigin: "user",
+    runAt: "document_start",
+    allFrames: true,
+    persistAcrossSessions: true,
+  });
+  assert.deepEqual(plan.scripts[0].excludeMatches, ["*://forced.com/*"]);
 });
 
 test("buildScriptPlan mixed off, invert, nativeDark and forced smart", () => {
@@ -545,6 +575,7 @@ test("buildScriptPlan mixed off, invert, nativeDark and forced smart", () => {
         id: "td-smart",
         matches: ["http://*/*", "https://*/*"],
         excludeMatches: [
+          "*://forced.com/*",
           "*://invert.com/*",
           "*://native.com/*",
           "*://off.com/*",
@@ -553,6 +584,22 @@ test("buildScriptPlan mixed off, invert, nativeDark and forced smart", () => {
         js: [
           "src/shared/constants.js",
           "src/shared/color.js",
+          "src/content/boot.js",
+          "src/content/scanner.js",
+        ],
+        cssOrigin: "user",
+        runAt: "document_start",
+        allFrames: true,
+        persistAcrossSessions: true,
+      },
+      {
+        id: "td-smart-forced",
+        matches: ["*://forced.com/*"],
+        css: ["src/content/prepaint.css", "src/content/smart-dark.css"],
+        js: [
+          "src/shared/constants.js",
+          "src/shared/color.js",
+          "src/content/force-flag.js",
           "src/content/boot.js",
           "src/content/scanner.js",
         ],
@@ -574,7 +621,11 @@ test("buildScriptPlan mixed off, invert, nativeDark and forced smart", () => {
     ],
   });
   const smart = plan.scripts[0];
-  assert.equal(smart.excludeMatches.includes("*://forced.com/*"), false);
+  assert.equal(smart.excludeMatches.includes("*://forced.com/*"), true);
+  const forced = plan.scripts.find(
+    (script) => script.id === "td-smart-forced",
+  );
+  assert.deepEqual(forced.matches, ["*://forced.com/*"]);
   const invert = plan.scripts.find((script) => script.id === "td-invert");
   assert.equal(invert.css.includes("src/content/prepaint.css"), false);
   assert.equal(invert.allFrames, false);
