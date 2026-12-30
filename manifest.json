@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Truly Dark",
+  "version": "0.1.0",
+  "description": "Lightweight, zero-flashbang true OLED dark mode for Firefox.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "permissions": [
+    "storage",
+    "scripting",
+    "tabs",
+    "browserSettings"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "scripts": [
+      "src/shared/constants.js",
+      "src/shared/state.js",
+      "src/background/script-sync.js",
+      "src/background/index.js"
+    ]
+  },
+  "action": {
+    "default_title": "Truly Dark",
+    "default_icon": "icons/icon.svg",
+    "default_popup": "src/popup/popup.html"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "truly-dark@raul-muresan03.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
+}

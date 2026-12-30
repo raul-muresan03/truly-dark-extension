@@ -1,0 +1,13 @@
+{
+  "name": "truly-dark-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lightweight, zero-flashbang true OLED dark mode extension for Firefox",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js",
+    "fixtures": "node tests/fixtures/server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
