@@ -1,0 +1,7 @@
+node_modules/
+web-ext-artifacts/
+*.xpi
+*.zip
+coverage/
+.DS_Store
+*.log
