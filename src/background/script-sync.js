@@ -1,0 +1,183 @@
+(function (root) {
+  "use strict";
+
+  const deps =
+    typeof module !== "undefined" && module.exports
+      ? {
+          constants: require("../shared/constants.js"),
+          state: require("../shared/state.js"),
+        }
+      : root.TrulyDark || {};
+  const constants =
+    deps.STORAGE_KEY !== undefined ? deps : deps.constants || {};
+  const stateApi = deps.buildScriptPlan ? deps : deps.state || {};
+  const STORAGE_KEY = constants.STORAGE_KEY || "tdState";
+  const SCRIPT_IDS = constants.SCRIPT_IDS || {
+    SMART: "td-smart",
+    INVERT: "td-invert",
+  };
+  const { sanitizeState, setSiteMode, cacheNativeDark, clearNativeCache, getEffectiveStatus, buildScriptPlan, normalizeHostname } =
+    stateApi;
+
+  function createSyncController(browserApi) {
+    const browser =
+      browserApi || (typeof globalThis !== "undefined" ? globalThis.browser : undefined);
+    let syncQueue = Promise.resolve();
+
+    async function loadState() {
+      const result = await browser.storage.local.get(STORAGE_KEY);
+      return sanitizeState(result ? result[STORAGE_KEY] : undefined);
+    }
+
+    async function saveState(state) {
+      await browser.storage.local.set({ [STORAGE_KEY]: state });
+    }
+
+    function applyStateToBrowser(state) {
+      const task = async () => {
+        const registered =
+          (await browser.scripting.getRegisteredContentScripts()) || [];
+        const ownIds = Object.values(SCRIPT_IDS);
+        const ids = registered
+          .map((script) => script && script.id)
+          .filter((id) => ownIds.includes(id));
+        if (ids.length > 0) {
+          await browser.scripting.unregisterContentScripts({ ids });
+        }
+
+        const plan = buildScriptPlan(state);
+
+        try {
+          if (plan.colorSchemeValue === "dark") {
+            await browser.browserSettings.overrideContentColorScheme.set({
+              value: "dark",
+            });
+          } else {
+            await browser.browserSettings.overrideContentColorScheme.clear({});
+          }
+        } catch (error) {
+          console.error("Truly Dark: overrideContentColorScheme failed", error);
+        }
+
+        if (plan.scripts.length > 0) {
+          await browser.scripting.registerContentScripts(plan.scripts);
+        }
+      };
+
+      const result = syncQueue.then(task, task);
+      syncQueue = result.catch(() => {});
+      return result;
+    }
+
+    async function syncFromStorage() {
+      const state = await loadState();
+      await applyStateToBrowser(state);
+      return state;
+    }
+
+    async function notifyTabAfterChange(tabId, action) {
+      if (typeof tabId !== "number") return;
+      try {
+        if (action === "disable") {
+          await browser.tabs.sendMessage(tabId, { type: "TD_DISABLE_LIVE" });
+        } else if (action === "reload") {
+          await browser.tabs.reload(tabId);
+        }
+      } catch (error) {
+        // Tab may not have a content script or may be privileged; ignore.
+      }
+    }
+
+    async function handleMessage(message) {
+      if (!message || typeof message.type !== "string") {
+        return { ok: false, error: "Unknown message type" };
+      }
+
+      switch (message.type) {
+        case "GET_POPUP_STATE": {
+          const state = await loadState();
+          const hostname = normalizeHostname(message.hostname);
+          return {
+            ok: true,
+            globalEnabled: state.globalEnabled,
+            hostname,
+            mode: hostname ? state.siteModes[hostname] || "auto" : "auto",
+            isCachedNativeDark: hostname
+              ? state.nativeDarkCache[hostname] === true
+              : false,
+            effectiveStatus: getEffectiveStatus(state, message.hostname),
+          };
+        }
+
+        case "SET_GLOBAL_ENABLED": {
+          const state = await loadState();
+          const enabled = message.enabled === true;
+          const nextState = { ...state, globalEnabled: enabled };
+          await saveState(nextState);
+          await applyStateToBrowser(nextState);
+          await notifyTabAfterChange(
+            message.tabId,
+            enabled ? "reload" : "disable",
+          );
+          return { ok: true, globalEnabled: enabled };
+        }
+
+        case "SET_SITE_MODE": {
+          const hostname = normalizeHostname(message.hostname);
+          const validModes = ["auto", "smart", "invert", "off"];
+          if (!hostname || !validModes.includes(message.mode)) {
+            return { ok: false, error: "Invalid hostname or mode" };
+          }
+          const state = await loadState();
+          const nextState = setSiteMode(state, hostname, message.mode);
+          await saveState(nextState);
+          await applyStateToBrowser(nextState);
+          await notifyTabAfterChange(
+            message.tabId,
+            message.mode === "off" ? "disable" : "reload",
+          );
+          return { ok: true, hostname, mode: message.mode };
+        }
+
+        case "CACHE_NATIVE_DARK": {
+          const state = await loadState();
+          const result = cacheNativeDark(state, message.hostname);
+          if (result.cached) {
+            await saveState(result.state);
+            await applyStateToBrowser(result.state);
+          }
+          return { ok: true, cached: result.cached === true };
+        }
+
+        case "CLEAR_NATIVE_CACHE": {
+          const state = await loadState();
+          const nextState = clearNativeCache(state, message.hostname);
+          await saveState(nextState);
+          await applyStateToBrowser(nextState);
+          await notifyTabAfterChange(message.tabId, "reload");
+          return { ok: true };
+        }
+
+        default:
+          return { ok: false, error: "Unknown message type" };
+      }
+    }
+
+    return {
+      loadState,
+      saveState,
+      applyStateToBrowser,
+      syncFromStorage,
+      notifyTabAfterChange,
+      handleMessage,
+    };
+  }
+
+  const api = { createSyncController };
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  } else {
+    root.TrulyDark = Object.assign(root.TrulyDark || {}, api);
+  }
+})(typeof globalThis !== "undefined" ? globalThis : self);
