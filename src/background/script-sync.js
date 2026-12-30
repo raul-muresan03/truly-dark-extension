@@ -24,6 +24,15 @@
       browserApi || (typeof globalThis !== "undefined" ? globalThis.browser : undefined);
     let syncQueue = Promise.resolve();
 
+    // Serializes whole read-modify-write cycles, not just applyStateToBrowser:
+    // concurrent mutations must never load the same stale state and overwrite
+    // each other's save. Tasks must call applyNow, never the queued wrapper.
+    function enqueue(task) {
+      const result = syncQueue.then(task, task);
+      syncQueue = result.catch(() => {});
+      return result;
+    }
+
     async function loadState() {
       const result = await browser.storage.local.get(STORAGE_KEY);
       return sanitizeState(result ? result[STORAGE_KEY] : undefined);
@@ -33,46 +42,46 @@
       await browser.storage.local.set({ [STORAGE_KEY]: state });
     }
 
-    function applyStateToBrowser(state) {
-      const task = async () => {
-        const registered =
-          (await browser.scripting.getRegisteredContentScripts()) || [];
-        const ownIds = Object.values(SCRIPT_IDS);
-        const ids = registered
-          .map((script) => script && script.id)
-          .filter((id) => ownIds.includes(id));
-        if (ids.length > 0) {
-          await browser.scripting.unregisterContentScripts({ ids });
+    async function applyNow(state) {
+      const registered =
+        (await browser.scripting.getRegisteredContentScripts()) || [];
+      const ownIds = Object.values(SCRIPT_IDS);
+      const ids = registered
+        .map((script) => script && script.id)
+        .filter((id) => ownIds.includes(id));
+      if (ids.length > 0) {
+        await browser.scripting.unregisterContentScripts({ ids });
+      }
+
+      const plan = buildScriptPlan(state);
+
+      try {
+        if (plan.colorSchemeValue === "dark") {
+          await browser.browserSettings.overrideContentColorScheme.set({
+            value: "dark",
+          });
+        } else {
+          await browser.browserSettings.overrideContentColorScheme.clear({});
         }
+      } catch (error) {
+        console.error("Truly Dark: overrideContentColorScheme failed", error);
+      }
 
-        const plan = buildScriptPlan(state);
-
-        try {
-          if (plan.colorSchemeValue === "dark") {
-            await browser.browserSettings.overrideContentColorScheme.set({
-              value: "dark",
-            });
-          } else {
-            await browser.browserSettings.overrideContentColorScheme.clear({});
-          }
-        } catch (error) {
-          console.error("Truly Dark: overrideContentColorScheme failed", error);
-        }
-
-        if (plan.scripts.length > 0) {
-          await browser.scripting.registerContentScripts(plan.scripts);
-        }
-      };
-
-      const result = syncQueue.then(task, task);
-      syncQueue = result.catch(() => {});
-      return result;
+      if (plan.scripts.length > 0) {
+        await browser.scripting.registerContentScripts(plan.scripts);
+      }
     }
 
-    async function syncFromStorage() {
-      const state = await loadState();
-      await applyStateToBrowser(state);
-      return state;
+    function applyStateToBrowser(state) {
+      return enqueue(() => applyNow(state));
+    }
+
+    function syncFromStorage() {
+      return enqueue(async () => {
+        const state = await loadState();
+        await applyNow(state);
+        return state;
+      });
     }
 
     async function notifyTabAfterChange(tabId, action) {
@@ -110,16 +119,18 @@
         }
 
         case "SET_GLOBAL_ENABLED": {
-          const state = await loadState();
           const enabled = message.enabled === true;
-          const nextState = { ...state, globalEnabled: enabled };
-          await saveState(nextState);
-          await applyStateToBrowser(nextState);
-          await notifyTabAfterChange(
-            message.tabId,
-            enabled ? "reload" : "disable",
-          );
-          return { ok: true, globalEnabled: enabled };
+          return enqueue(async () => {
+            const state = await loadState();
+            const nextState = { ...state, globalEnabled: enabled };
+            await saveState(nextState);
+            await applyNow(nextState);
+            await notifyTabAfterChange(
+              message.tabId,
+              enabled ? "reload" : "disable",
+            );
+            return { ok: true, globalEnabled: enabled };
+          });
         }
 
         case "SET_SITE_MODE": {
@@ -128,34 +139,40 @@
           if (!hostname || !validModes.includes(message.mode)) {
             return { ok: false, error: "Invalid hostname or mode" };
           }
-          const state = await loadState();
-          const nextState = setSiteMode(state, hostname, message.mode);
-          await saveState(nextState);
-          await applyStateToBrowser(nextState);
-          await notifyTabAfterChange(
-            message.tabId,
-            message.mode === "off" ? "disable" : "reload",
-          );
-          return { ok: true, hostname, mode: message.mode };
+          return enqueue(async () => {
+            const state = await loadState();
+            const nextState = setSiteMode(state, hostname, message.mode);
+            await saveState(nextState);
+            await applyNow(nextState);
+            await notifyTabAfterChange(
+              message.tabId,
+              message.mode === "off" ? "disable" : "reload",
+            );
+            return { ok: true, hostname, mode: message.mode };
+          });
         }
 
         case "CACHE_NATIVE_DARK": {
-          const state = await loadState();
-          const result = cacheNativeDark(state, message.hostname);
-          if (result.cached) {
-            await saveState(result.state);
-            await applyStateToBrowser(result.state);
-          }
-          return { ok: true, cached: result.cached === true };
+          return enqueue(async () => {
+            const state = await loadState();
+            const result = cacheNativeDark(state, message.hostname);
+            if (result.cached) {
+              await saveState(result.state);
+              await applyNow(result.state);
+            }
+            return { ok: true, cached: result.cached === true };
+          });
         }
 
         case "CLEAR_NATIVE_CACHE": {
-          const state = await loadState();
-          const nextState = clearNativeCache(state, message.hostname);
-          await saveState(nextState);
-          await applyStateToBrowser(nextState);
-          await notifyTabAfterChange(message.tabId, "reload");
-          return { ok: true };
+          return enqueue(async () => {
+            const state = await loadState();
+            const nextState = clearNativeCache(state, message.hostname);
+            await saveState(nextState);
+            await applyNow(nextState);
+            await notifyTabAfterChange(message.tabId, "reload");
+            return { ok: true };
+          });
         }
 
         default:

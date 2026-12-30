@@ -450,7 +450,7 @@ git commit -m "feat(state): add pure state normalization and content script plan
    - **Preserve brand/status colors**:
      - If `hsl.s >= 0.28 && lum <= 0.78`, return `null` (preserves blue `#2563eb` buttons, red `#dc2626` alerts, green `#16a34a` badges, orange warnings, purple tags).
    - **Classify bright or light-pastel backgrounds**:
-     - If `lum >= 0.85`: return `"base"` (pure white `#fff`, off-white `#f8f9fa` -> mapped to `#000000` for large containers, or `"surface"` for interactive/structural tags `HEADER`, `NAV`, `ASIDE`, `FOOTER`, `DIALOG`, `TABLE`, `THEAD`, `TH`, `PRE`, `CODE`, `BUTTON`).
+     - If `lum >= 0.94`: return `"base"` (pure white `#fff`, off-white `#f8f9fa` -> mapped to `#000000` for large containers, or `"surface"` for interactive/structural tags `HEADER`, `NAV`, `ASIDE`, `FOOTER`, `DIALOG`, `TABLE`, `THEAD`, `TH`, `PRE`, `CODE`, `BUTTON`).
      - If `lum >= 0.40 && hsl.s < 0.28`: return `"surface"` (light gray cards `#e5e7eb`, `#f3f4f6`, `#d1d5db` -> `#0d0d0d`).
      - If `lum > 0.78`: return `"surface"` (very bright pastel backgrounds like `#eef6ff` or `#fef9c3` that would glare painfully on OLED -> `#0d0d0d`).
      - Otherwise return `null` (already dark or medium-dark).

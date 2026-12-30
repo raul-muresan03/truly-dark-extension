@@ -393,6 +393,37 @@ test("concurrent SET_SITE_MODE calls serialize without duplicate script ID", asy
     fake.getScript("td-smart"),
     "td-smart should remain registered after concurrent syncs",
   );
+  assert.deepEqual(fake.store[STORAGE_KEY].siteModes, {
+    "a.com": "off",
+    "b.com": "invert",
+  });
+  assert.ok(fake.excludes().includes("*://a.com/*"));
+  assert.ok(fake.excludes().includes("*://b.com/*"));
+  assert.deepEqual(fake.getScript("td-invert").matches, ["*://b.com/*"]);
+});
+
+test("concurrent CACHE_NATIVE_DARK calls both persist", async () => {
+  const { fake, controller } = await setupSynced();
+
+  const [first, second] = await Promise.all([
+    controller.handleMessage({
+      type: "CACHE_NATIVE_DARK",
+      hostname: "github.com",
+    }),
+    controller.handleMessage({
+      type: "CACHE_NATIVE_DARK",
+      hostname: "youtube.com",
+    }),
+  ]);
+
+  assert.deepEqual(first, { ok: true, cached: true });
+  assert.deepEqual(second, { ok: true, cached: true });
+  assert.deepEqual(fake.store[STORAGE_KEY].nativeDarkCache, {
+    "github.com": true,
+    "youtube.com": true,
+  });
+  assert.ok(fake.excludes().includes("*://github.com/*"));
+  assert.ok(fake.excludes().includes("*://youtube.com/*"));
 });
 
 test("unknown message type returns error shape", async () => {
