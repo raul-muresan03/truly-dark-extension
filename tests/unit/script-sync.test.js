@@ -489,3 +489,60 @@ test("notifyTabAfterChange ignores non-number tabId and tab errors", async () =>
   ]);
   assert.deepEqual(fake.calls.reload, [3]);
 });
+
+test("syncFromStorage skips unregister/register when persisted scripts already match storage", async () => {
+  const { fake, controller } = await setupSynced();
+  await controller.handleMessage({
+    type: "SET_SITE_MODE",
+    hostname: "off.com",
+    mode: "off",
+    tabId: null,
+  });
+  await controller.handleMessage({
+    type: "SET_SITE_MODE",
+    hostname: "forced.com",
+    mode: "smart",
+    tabId: null,
+  });
+  await controller.handleMessage({
+    type: "SET_SITE_MODE",
+    hostname: "docs.com",
+    mode: "invert",
+    tabId: null,
+  });
+
+  const unregisterBefore = fake.calls.unregister.length;
+  const registerBefore = fake.calls.register.length;
+  const colorSetBefore = fake.calls.colorSchemeSet.length;
+
+  // Simulates browser restart with persistAcrossSessions scripts still intact
+  const restarted = createSyncController(fake.browser);
+  const loaded = await restarted.syncFromStorage();
+
+  assert.equal(loaded.siteModes["off.com"], "off");
+  assert.equal(loaded.siteModes["forced.com"], "smart");
+  assert.equal(loaded.siteModes["docs.com"], "invert");
+  assert.equal(fake.calls.unregister.length, unregisterBefore);
+  assert.equal(fake.calls.register.length, registerBefore);
+  assert.equal(fake.calls.colorSchemeSet.length, colorSetBefore + 1);
+});
+
+test("syncFromStorage repairs persisted scripts when they drift from storage", async () => {
+  const { fake, controller } = await setupSynced();
+  await controller.handleMessage({
+    type: "SET_SITE_MODE",
+    hostname: "off.com",
+    mode: "off",
+    tabId: null,
+  });
+
+  // Simulate drifted registration (e.g. after extension update cleared scripts)
+  fake.registered.clear();
+  const registerBefore = fake.calls.register.length;
+
+  const restarted = createSyncController(fake.browser);
+  await restarted.syncFromStorage();
+
+  assert.equal(fake.calls.register.length, registerBefore + 1);
+  assert.ok(fake.excludes().includes("*://off.com/*"));
+});

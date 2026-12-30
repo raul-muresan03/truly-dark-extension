@@ -43,17 +43,47 @@
       await browser.storage.local.set({ [STORAGE_KEY]: state });
     }
 
+    function normalizeScriptForCompare(script) {
+      return {
+        id: script.id,
+        matches: Array.isArray(script.matches) ? [...script.matches].sort() : [],
+        excludeMatches: Array.isArray(script.excludeMatches)
+          ? [...script.excludeMatches].sort()
+          : [],
+        css: Array.isArray(script.css) ? [...script.css] : [],
+        js: Array.isArray(script.js) ? [...script.js] : [],
+        cssOrigin: script.cssOrigin || "author",
+        runAt: script.runAt || "document_idle",
+        allFrames: Boolean(script.allFrames),
+        persistAcrossSessions: script.persistAcrossSessions !== false,
+      };
+    }
+
+    function scriptsMatch(registeredOwn, desired) {
+      if (registeredOwn.length !== desired.length) return false;
+      const byId = new Map(
+        registeredOwn.map((s) => [s.id, normalizeScriptForCompare(s)]),
+      );
+      for (const spec of desired) {
+        const current = byId.get(spec.id);
+        if (!current) return false;
+        if (
+          JSON.stringify(current) !==
+          JSON.stringify(normalizeScriptForCompare(spec))
+        ) {
+          return false;
+        }
+      }
+      return true;
+    }
+
     async function applyNow(state) {
       const registered =
         (await browser.scripting.getRegisteredContentScripts()) || [];
       const ownIds = Object.values(SCRIPT_IDS);
-      const ids = registered
-        .map((script) => script && script.id)
-        .filter((id) => ownIds.includes(id));
-      if (ids.length > 0) {
-        await browser.scripting.unregisterContentScripts({ ids });
-      }
-
+      const ownRegistered = registered.filter(
+        (script) => script && ownIds.includes(script.id),
+      );
       const plan = buildScriptPlan(state);
 
       try {
@@ -66,6 +96,15 @@
         }
       } catch (error) {
         console.error("Truly Dark: overrideContentColorScheme failed", error);
+      }
+
+      if (scriptsMatch(ownRegistered, plan.scripts)) {
+        return;
+      }
+
+      const ids = ownRegistered.map((script) => script.id);
+      if (ids.length > 0) {
+        await browser.scripting.unregisterContentScripts({ ids });
       }
 
       if (plan.scripts.length > 0) {

@@ -24,6 +24,20 @@ Existing dark mode extensions (including Dark Reader) frequently suffer from thr
 
 Firefox WebExtensions cannot run on privileged Mozilla pages (`about:*`, `addons.mozilla.org`, `moz-extension://*`). If Firefox UI itself is set to a Light theme, `about:blank` before navigation can still appear light; use Firefox's built-in Dark theme for complete consistency. Closed Shadow DOM trees and raw text rendered inside `<canvas>` are out of scope for v1 (use per-site `Invert Fallback` for canvas-heavy document viewers).
 
+## Permanent Installation (Keep Local Preferences Across Restarts)
+
+All per-site preferences (`siteModes`, `nativeDarkCache`, `globalEnabled`) are stored locally on the device via `browser.storage.local` (never synced).
+Loading `manifest.json` via `about:debugging` ("Load Temporary Add-on") removes the extension and its storage when Firefox closes.
+
+To install permanently on standard Firefox Desktop:
+1. Build the unsigned package:
+   ```bash
+   npm run pack
+   ```
+   This outputs `dist/truly-dark-extension-0.1.0.xpi`.
+2. Sign it as a private self-distributed add-on on Mozilla Add-on Developer Hub (`https://addons.mozilla.org/developers/addon/submit/distribution` -> choose **"On your own"**). Mozilla signs it automatically in a few minutes without listing it publicly.
+3. Drag the signed `.xpi` into Firefox (`about:addons`) to install permanently.
+
 ## Executing the Plan
 
 Read [AGENTS.md](./AGENTS.md) first, then follow [docs/PLAN.md](./docs/PLAN.md) milestone by milestone (`M0` through `M7`).
