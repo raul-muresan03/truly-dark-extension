@@ -1,0 +1,14 @@
+:root:not([data-td-disabled="1"]):not([data-td-probe="1"]) {
+  color-scheme: dark !important;
+  background-color: #000000 !important;
+  color: #e6e6e6 !important;
+}
+
+:root:not([data-td-disabled="1"]):not([data-td-probe="1"]) body {
+  background-color: #000000 !important;
+  color: #e6e6e6 !important;
+}
+
+:root[data-td-shield="1"]:not([data-td-disabled="1"]) body {
+  opacity: 0 !important;
+}

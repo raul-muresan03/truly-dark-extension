@@ -1,0 +1,13 @@
+/* NOTE: #ffffff inverted by filter: invert(1) renders as #000000 OLED black! */
+:root:not([data-td-disabled="1"]) {
+  color-scheme: dark !important;
+  background-color: #ffffff !important;
+  filter: invert(1) hue-rotate(180deg) !important;
+}
+
+:root:not([data-td-disabled="1"]) img,
+:root:not([data-td-disabled="1"]) video,
+:root:not([data-td-disabled="1"]) canvas,
+:root:not([data-td-disabled="1"]) svg image {
+  filter: invert(1) hue-rotate(180deg) !important;
+}
